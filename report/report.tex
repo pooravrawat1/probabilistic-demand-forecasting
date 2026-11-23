@@ -1,0 +1,427 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../docs/figures/}}
+
+\begin{document}
+
+\title{Day-Ahead Probabilistic Forecasting of Client-Level Electricity Demand Spikes}
+
+\author{\IEEEauthorblockN{Poorav Rawat}}
+
+\maketitle
+
+\begin{abstract}
+We forecast, at the end of each day, the probability that an electricity
+client's peak 15-minute demand on the next day will exceed that client's own
+historical 90th-percentile daily peak. Using the UCI Electricity Load Diagrams
+2011--2014 data, we audit the source, fix chronological splits, and compare two
+models that use recent consumption (logistic regression and histogram gradient
+boosting) with two baselines (a client's historical spike rate and its weekday
+spike rate). All choices were frozen and signed off before a single evaluation
+on July--December 2014 (62{,}586 client-days, 342 clients, 10.2\% spikes).
+Gradient boosting reached an average precision of 0.723 against 0.145 for the
+weekday baseline, and placed 65\% of all spikes in the 10\% of client-days it
+ranked highest. Its advantage over logistic regression was small but
+consistent (average precision $+0.046$, 95\% interval $[0.034, 0.058]$).
+Results apply to clients observed during training.
+\end{abstract}
+
+\section{Introduction}
+
+Short periods of unusually high demand drive network loading and capacity
+costs. A utility that knows the evening before which clients are likely to peak
+tomorrow can direct attention, such as demand-response requests, to a small
+share of them. This is a ranking and probability problem at the level of the
+individual client and day.
+
+\textbf{Primary question.} Does recent consumption predict next-day demand
+spikes better than a client's historical spike rate and its weekday pattern?
+
+\textbf{Secondary question.} Does performance differ between clients with
+regular and irregular use?
+
+A spike is defined per client: the daily peak exceeds that client's
+training-period 90th-percentile daily peak. The forecast for day $d+1$ uses
+only readings available at the end of day $d$. The study is designed so that
+each feature and fitted quantity can be shown to predate its target day, and so
+that the test period is scored exactly once.
+
+\section{Data and Audit}
+
+\subsection{Source}
+The UCI Electricity Load Diagrams 2011--2014 data set~\cite{trindade2015}
+holds 15-minute average load in kW for 370 Portuguese clients from January 2011
+through December 2014: 140{,}256 timestamps and 51.9 million client-interval
+values. Timestamps label the end of each interval, so the reading at 00:00 is
+assigned to the preceding day; every one of the 1{,}461 days then has 96
+intervals.
+
+\subsection{Audit findings}
+No missing, non-numeric, negative, or duplicated values were found. About
+20\% of values are zero, mostly because many clients begin reporting after
+2011. A client is treated as active from the first 14-day window with at least
+10 days of positive load. Clients need at least 180 valid training days to be
+eligible, which leaves 342 clients and excludes 28.
+
+The source represents daylight-saving changes inside a fixed 96-interval day.
+Its documentation states that the repeated hour in October is summed, and the
+spring hour did not match the documented zeros. All eight transition dates are
+therefore excluded as targets and from feature histories.
+
+The audit flagged 25 client-days whose peak exceeded both twice the client's
+training median peak and 1.5 times its training 99th percentile. These were
+kept and reviewed after the test (Section~\ref{sec:extreme}).
+
+\subsection{Splits and target}
+Splits are chronological: training 2012--2013 (240{,}674 examples), selection
+January--March 2014 (30{,}438), calibration April--June 2014 (31{,}122), and
+test July--December 2014 (62{,}586). Each client's threshold is the
+nearest-rank 90th percentile of its valid training-period daily peaks, frozen
+before any later data are read. The target is $1$ when the next day's peak is
+strictly greater than the threshold. Spike prevalence was 9.5\% in training,
+7.3\% in selection, 4.6\% in calibration, and 10.2\% in test
+(Fig.~\ref{fig:prevalence}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{prevalence_over_time.png}
+\caption{Spike prevalence over time by split. Prevalence is seasonal and
+differs between splits.}
+\label{fig:prevalence}
+\end{figure}
+
+\section{Methods}
+
+\subsection{Features}
+Each example has 27 features built only from days up to $d$: the previous
+day's peak, mean, and energy; the peak and energy of the most recent same
+weekday; rolling means, maxima, and standard deviations of the daily peak over
+3, 7, and 14 days; changes between these; counts of recent spike days and
+high-use days; and the weekday and month of the target day. Load features are
+divided by the client's frozen threshold, so they are comparable across
+clients. Rolling features need at least 12 valid days among the previous 14;
+lag features fall back to the most recent valid same-type day and carry a flag.
+Client identity is not a feature.
+
+\subsection{Compared methods}
+\begin{itemize}
+\item \textbf{Client prevalence:} the client's training spike rate.
+\item \textbf{Weekly pattern:} the client's training spike rate for the target
+weekday, shrunk toward the client's overall rate with a pseudo-count of 10.
+\item \textbf{Logistic regression:} standardized features, one-hot weekday,
+L2 penalty.
+\item \textbf{Histogram gradient boosting (HGB):} scikit-learn's
+histogram-based gradient-boosted trees~\cite{pedregosa2011,ke2017}.
+\end{itemize}
+
+\subsection{Selection and calibration}
+Models were fitted on training rows only. A grid of 8 logistic and 24 HGB
+configurations (two feature sets) was scored on the selection period by average
+precision. The chosen logistic model uses all features with $C=1$; the chosen
+HGB model uses all features, learning rate 0.1, 31 leaves, at least 200 samples
+per leaf, and L2 regularization 1. Platt scaling~\cite{platt1999} was compared
+with raw probabilities on the calibration period using five folds grouped by
+calendar week. It did not lower the Brier score for either model (logistic
+0.0310 against 0.0300 raw; HGB 0.0265 against 0.0261), so raw probabilities
+were kept, as the pre-stated rule required.
+
+\subsection{Metrics and alert rule}
+Ranking quality is measured by average precision, which summarizes the
+precision--recall curve and suits rare events~\cite{davis2006}. Probability
+accuracy is measured by the Brier score~\cite{brier1950}. For the alert rule,
+all client-days in a split are ranked by probability and the top 10\% are
+alerted; ties are broken by client identifier and date. Alert precision is the
+share of alerts that were spikes and alert recall is the share of spikes that
+were alerted.
+
+\subsection{Uncertainty}
+Client-days on the same date are correlated, so intervals are computed by
+resampling ISO calendar weeks (27 blocks) with replacement, 1{,}000 times,
+using the same draws for all methods so that differences are
+paired~\cite{efron1993,kunsch1989}. We report 95\% percentile intervals.
+
+\subsection{Protocol}
+The selected models, calibration decision, alert rule, metric definitions, and
+input checksums were written to a hashed configuration and signed off before
+the test rows were read. The evaluation command refuses to run twice and makes
+its outputs read-only. All later analysis is labeled post-test.
+
+\section{Results}
+
+\subsection{Final test}
+Table~\ref{tab:main} gives the single test evaluation. Each method issued
+6{,}259 alerts. A random ranking would have average precision near 0.102.
+
+\begin{table}[t]
+\caption{Final test, July--December 2014 (62{,}586 client-days, 6{,}408
+spikes). 95\% calendar-week bootstrap intervals in brackets.}
+\label{tab:main}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabular}{lcccc}
+\toprule
+Method & Avg. precision & Brier & Alert prec. & Alert recall \\
+\midrule
+Client prev. & 0.120 & 0.0919 & 0.174 & 0.170 \\
+ & [.095, .148] & [.077, .106] & [.143, .208] & [.150, .189] \\
+Weekly pattern & 0.145 & 0.0908 & 0.179 & 0.174 \\
+ & [.126, .163] & [.076, .105] & [.156, .199] & [.158, .194] \\
+Logistic & 0.677 & 0.0528 & 0.633 & 0.618 \\
+ & [.654, .699] & [.044, .061] & [.567, .682] & [.564, .678] \\
+HGB & 0.723 & 0.0485 & 0.664 & 0.649 \\
+ & [.702, .743] & [.040, .057] & [.600, .717] & [.589, .719] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both models that use recent consumption beat both baselines on every metric.
+HGB alerted 4{,}157 of the 6{,}408 spikes; the weekly pattern alerted 1{,}118.
+Table~\ref{tab:paired} shows that every paired interval against the weekly
+pattern excludes zero. HGB also improves on logistic regression on all four
+metrics by a smaller margin. The weekly pattern improves on client prevalence
+in average precision and Brier score but not detectably in alert precision or
+recall. Figs.~\ref{fig:pr} and~\ref{fig:reliability} show the
+precision--recall and reliability curves.
+
+\begin{table}[t]
+\caption{Paired differences (first minus second) with 95\% intervals.}
+\label{tab:paired}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabular}{lccc}
+\toprule
+Pair & Avg. precision & Brier & Alert recall \\
+\midrule
+HGB $-$ logistic & $+0.046$ & $-0.0043$ & $+0.030$ \\
+ & [.034, .058] & [$-$.0054, $-$.0033] & [.019, .047] \\
+HGB $-$ weekly & $+0.578$ & $-0.042$ & $+0.474$ \\
+ & [.553, .601] & [$-$.049, $-$.036] & [.426, .531] \\
+Logistic $-$ weekly & $+0.532$ & $-0.038$ & $+0.444$ \\
+ & [.511, .553] & [$-$.045, $-$.032] & [.401, .489] \\
+Weekly $-$ prevalence & $+0.025$ & $-0.0011$ & $+0.004$ \\
+ & [.008, .043] & [$-$.0013, $-$.0008] & [$-$.022, .035] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{pr_curves.png}
+\caption{Precision--recall curves on the test split.}
+\label{fig:pr}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{reliability.png}
+\caption{Reliability of predicted probabilities on the test split.}
+\label{fig:reliability}
+\end{figure}
+
+\subsection{Regular and irregular clients}
+After the test, clients were divided into three equal groups (114 each) by the
+coefficient of variation of their training-period daily peaks
+(Table~\ref{tab:regularity}). Irregular clients had more test spikes (13.2\%
+against 9.1\%). For HGB, average precision was higher for irregular than for
+regular clients by 0.084 $[0.055, 0.110]$ and alert recall by 0.092
+$[0.061, 0.121]$, while the Brier score was worse by 0.0091
+$[0.0008, 0.0169]$. Spikes of irregular clients were thus ranked better but
+their probabilities were less accurate. Both average precision and the Brier
+score rise with prevalence, so this does not show that irregular clients are
+intrinsically easier to forecast. The intervals resample weeks and hold
+clients fixed.
+
+\begin{table}[t]
+\caption{Test results by training-period regularity group (post-test
+analysis). AP: average precision.}
+\label{tab:regularity}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabular}{lccccc}
+\toprule
+Group & Prev. & HGB AP & HGB Brier & Logistic AP & Weekly AP \\
+\midrule
+Regular & 0.091 & 0.691 & 0.0462 & 0.669 & 0.112 \\
+Intermediate & 0.084 & 0.672 & 0.0441 & 0.653 & 0.134 \\
+Irregular & 0.132 & 0.775 & 0.0553 & 0.703 & 0.189 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Client clusters and per-client results}
+Clients were clustered by k-means on their mean training-period daily profile
+divided by its mean. The rule fixed in advance chose the candidate $k \in
+\{3,4,5,6\}$ with the highest silhouette, giving $k=6$ (silhouette 0.426).
+Silhouettes were close (0.403--0.426), and $k=6$ was the least stable
+candidate under client resampling (mean adjusted Rand index 0.85 against 0.96
+for $k=4$), so the cluster count is weakly determined. Two clusters contain
+only 4 clients and 1 client and are not interpreted
+(Table~\ref{tab:clusters}). In the four larger clusters, HGB average precision
+ranged from 0.578 to 0.855, and HGB was ahead of logistic regression and the
+weekly pattern in each. The cluster with the highest value also had the
+highest prevalence (16.7\%).
+
+\begin{table}[t]
+\caption{Test results by training-profile cluster (post-test analysis).
+Clusters 4 and 5 are too small to interpret.}
+\label{tab:clusters}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{crrccccc}
+\toprule
+ & & & & \multicolumn{2}{c}{HGB} & Logistic & Weekly \\
+Cluster & Clients & Client-days & Prev. & AP & Brier & AP & AP \\
+\midrule
+0 & 194 & 35{,}502 & 0.098 & 0.709 & 0.0475 & 0.658 & 0.136 \\
+1 & 79 & 14{,}457 & 0.093 & 0.694 & 0.0462 & 0.673 & 0.137 \\
+2 & 33 & 6{,}039 & 0.077 & 0.578 & 0.0465 & 0.551 & 0.088 \\
+3 & 31 & 5{,}673 & 0.167 & 0.855 & 0.0556 & 0.814 & 0.227 \\
+4 & 4 & 732 & 0.101 & 0.471 & 0.0693 & 0.404 & 0.209 \\
+5 & 1 & 183 & 0.503 & 0.843 & 0.1885 & 0.808 & 0.697 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Per-client results vary widely. Among the 293 clients with at least one test
+spike, HGB average precision had median 0.49, with 10th and 90th percentiles of
+0.06 and 0.85; 49 clients had no test spike.
+
+\subsection{What the models rely on}
+Permutation importance~\cite{breiman2001} on the test split
+(Fig.~\ref{fig:importance}) shows that shuffling the previous day's peak
+relative to the threshold lowers HGB average precision by 0.185, far more than
+any other feature (same-weekday peak 0.050, seven-day maximum 0.040). The
+largest logistic coefficients are also on recent peak levels. These summaries
+describe what the fitted models use. They are not causal effects, and
+correlated features share credit.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{permutation_importance.png}
+\caption{HGB permutation importance on the test split (5 repeats).}
+\label{fig:importance}
+\end{figure}
+
+\subsection{Alert outcomes}
+For HGB, correct alerts mostly continued a run of spikes: on average 8.6 of
+the previous 14 days were spikes. False alerts were typically near misses,
+with a median peak at 96\% of the threshold. Missed spikes were typically
+marginal, exceeding the threshold by a median of 3.6\% after a previous day at
+90\% of it. The most confident false alert followed 14 consecutive spike days
+and then a day of zero load, which past readings cannot signal.
+
+\subsection{Extreme-day review}\label{sec:extreme}
+Each of the 25 flagged days was compared with its own readings and its
+neighbors. Four fall on October daylight-saving dates, where the peak sits in
+the summed hour at about twice the neighboring days' peak; these are confirmed
+source artifacts. Twelve have a zero reading within three intervals of the
+peak, which suggests accumulated load reported after a gap but is not
+documented, so they are not treated as errors. Nine show no evidence of error.
+
+\begin{table}[t]
+\caption{Review of the 25 audit-flagged extreme client-days.}
+\label{tab:extreme}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcl}
+\toprule
+Evidence & Days & Treated as error \\
+\midrule
+Fall daylight-saving summed hour & 4 & Yes (confirmed) \\
+Zero reading next to the peak & 12 & No (suspected only) \\
+At most two intervals above cutoff & 8 & No \\
+Sustained high load & 1 & No \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:extreme} summarizes the review. The four confirmed errors were already excluded by the daylight-saving rule,
+so removing them leaves every metric unchanged: no confirmed error reached the
+test. As an upper bound, treating all 25 as errors removes 29 test client-days
+and changes 5 labels; no metric for any method moves by more than 0.0015.
+
+\section{Limitations}
+
+\textbf{Drift.} Prevalence ranged from 4.6\% to 10.2\% across splits and is
+strongly seasonal. The test covers one half-year; other seasons are untested.
+Calibration on the preceding quarter did not help.
+
+\textbf{Heterogeneity.} Pooled metrics conceal large differences between
+clients, and the pooled alert budget is not spread evenly across them.
+
+\textbf{Missing context.} Only load is observed. Weather, holidays, tariffs,
+client type, and outages are absent.
+
+\textbf{Client-specific target.} A spike is unusual for that client. It is not
+necessarily large in kW and does not indicate a system peak. Many errors lie
+within a few percent of the threshold.
+
+\textbf{Daylight saving.} No forecast is made for the eight transition dates.
+
+\textbf{Dependence.} Intervals respect same-week dependence across clients but
+rest on 27 blocks and do not reflect which clients were studied.
+
+\textbf{Unseen clients.} Thresholds and scales are per client and all evaluated
+clients were seen in training. Performance for new clients is unknown.
+
+\textbf{Post-test analysis.} Subgroups, importances, and examples were examined
+after the test results were known and are descriptive.
+
+\section{Reproducibility}
+
+One command, \texttt{demand-forecast reproduce}, downloads the source and runs
+the audit, data build, labels, examples, baselines, selection, calibration,
+evaluation, and post-test analysis in order in a fresh directory, then compares
+input checksums, selected configurations, and test metrics with a reference
+run. A reproduction from a fresh clone on the same machine matched the
+recorded run on all 49 checks, with byte-identical metric tables. Automated
+checks cover linting, unit tests, a synthetic end-to-end run,
+and documentation links.
+
+\section{Conclusion}
+
+Recent consumption predicts next-day client-level demand spikes far better
+than a client's historical or weekday spike rate. With a 10\% alert budget,
+gradient boosting captured 65\% of spikes with 66\% alert precision, against
+17\% and 18\% for the weekday baseline. Gradient boosting was modestly but
+consistently better than logistic regression. The previous day's peak relative
+to the client's threshold was the feature the ranking depended on most. These
+findings hold for 342 clients observed in training over July--December 2014.
+Adding weather and calendar context, and testing on clients without history,
+are the natural next steps.
+
+\begin{thebibliography}{9}
+\bibitem{trindade2015} A.~Trindade, ``ElectricityLoadDiagrams20112014,'' UCI
+Machine Learning Repository, 2015. doi:10.24432/C58C86.
+\bibitem{pedregosa2011} F.~Pedregosa \emph{et al.}, ``Scikit-learn: Machine
+learning in Python,'' \emph{J. Mach. Learn. Res.}, vol.~12, pp.~2825--2830,
+2011.
+\bibitem{ke2017} G.~Ke \emph{et al.}, ``LightGBM: A highly efficient gradient
+boosting decision tree,'' in \emph{Adv. Neural Inf. Process. Syst.}, vol.~30,
+2017.
+\bibitem{platt1999} J.~Platt, ``Probabilistic outputs for support vector
+machines and comparisons to regularized likelihood methods,'' in \emph{Advances
+in Large Margin Classifiers}. MIT Press, 1999, pp.~61--74.
+\bibitem{davis2006} J.~Davis and M.~Goadrich, ``The relationship between
+precision-recall and ROC curves,'' in \emph{Proc. 23rd Int. Conf. Mach.
+Learn.}, 2006, pp.~233--240.
+\bibitem{brier1950} G.~W. Brier, ``Verification of forecasts expressed in terms
+of probability,'' \emph{Mon. Weather Rev.}, vol.~78, no.~1, pp.~1--3, 1950.
+\bibitem{efron1993} B.~Efron and R.~J. Tibshirani, \emph{An Introduction to the
+Bootstrap}. Chapman \& Hall, 1993.
+\bibitem{kunsch1989} H.~R. K\"unsch, ``The jackknife and the bootstrap for
+general stationary observations,'' \emph{Ann. Statist.}, vol.~17, no.~3,
+pp.~1217--1241, 1989.
+\bibitem{breiman2001} L.~Breiman, ``Random forests,'' \emph{Mach. Learn.},
+vol.~45, no.~1, pp.~5--32, 2001.
+\end{thebibliography}
+
+\end{document}

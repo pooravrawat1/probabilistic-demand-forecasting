@@ -33,6 +33,7 @@ from sklearn.metrics import (
 from . import __version__
 from .build import _git_state, _package_versions, _sha256, _sql_string
 from .examples import FEATURE_REGISTRY
+from .final_test import _iso_weeks
 from .labels import percentile_nearest_rank
 from .metrics import evaluate
 from .selection import _load_examples
@@ -66,6 +67,7 @@ EXTREME_RULE = (
 )
 
 
+DIFFERENCE_METRICS = ("average_precision", "brier", "alert_precision", "alert_recall")
 EXTREME_FIELDS = (
     "client_id", "local_date", "review_cutoff_kw", "peak_kw",
     "peak_interval_index", "second_highest_kw", "intervals_above_cutoff",
@@ -197,6 +199,75 @@ def subgroup_metrics(
                     true_positives / alert_count if alert_count else None
                 ),
                 "alert_recall": true_positives / positives if positives else None,
+            }
+        )
+    return rows
+
+
+def _group_scores(y: np.ndarray, p: np.ndarray, a: np.ndarray) -> np.ndarray:
+    positives = int(y.sum())
+    alerts = int(a.sum())
+    hits = int(np.logical_and(a == 1, y == 1).sum())
+    return np.array(
+        [
+            average_precision_score(y, p) if 0 < positives < len(y) else np.nan,
+            float(np.mean((p - y) ** 2)),
+            hits / alerts if alerts else np.nan,
+            hits / positives if positives else np.nan,
+        ]
+    )
+
+
+def group_difference(
+    in_first: np.ndarray,
+    in_second: np.ndarray,
+    targets: np.ndarray,
+    probabilities: np.ndarray,
+    alerts: np.ndarray,
+    weeks: np.ndarray,
+    replicates: int,
+    seed: int,
+) -> list[dict[str, Any]]:
+    """First-minus-second group metrics with calendar-week block intervals.
+
+    Alert decisions stay as frozen. Weeks are resampled, clients are not, so
+    the interval reflects variation over time within these clients only.
+    """
+    def difference(rows: np.ndarray) -> np.ndarray:
+        scores = [
+            _group_scores(
+                targets[rows][mask[rows]],
+                probabilities[rows][mask[rows]],
+                alerts[rows][mask[rows]],
+            )
+            for mask in (in_first, in_second)
+        ]
+        return scores[0] - scores[1]
+
+    point = difference(np.arange(len(targets)))
+    unique = sorted(set(weeks.tolist()))
+    week_rows = [np.where(weeks == week)[0] for week in unique]
+    rng = np.random.default_rng(seed)
+    draws = np.vstack(
+        [
+            difference(
+                np.concatenate(
+                    [week_rows[i] for i in rng.integers(0, len(unique), len(unique))]
+                )
+            )
+            for _ in range(replicates)
+        ]
+    )
+    rows = []
+    for index, metric in enumerate(DIFFERENCE_METRICS):
+        valid = draws[:, index][~np.isnan(draws[:, index])]
+        rows.append(
+            {
+                "metric": metric,
+                "point": float(point[index]),
+                "ci_low": float(np.percentile(valid, 2.5)) if len(valid) else None,
+                "ci_high": float(np.percentile(valid, 97.5)) if len(valid) else None,
+                "replicates": len(valid),
             }
         )
     return rows
@@ -347,6 +418,7 @@ def interpret(
     bootstraps = int(settings.get("stability_bootstraps", 200))
     repeats = int(settings.get("permutation_repeats", 5))
     example_count = int(settings.get("example_count", 5))
+    difference_replicates = int(settings.get("difference_replicates", 1000))
     seed = int(ready.get("random_seed") or config.get("run", {}).get("random_seed", 0))
     interval_minutes = int(config["audit"]["interval_minutes"])
     budget_fraction = float(ready["alert_budget_fraction"])
@@ -544,6 +616,24 @@ def interpret(
         output_dir / "client_metrics.csv",
         [*subgroup_fields, "cluster", "regularity_group"],
         client_rows,
+    )
+
+    regularity = np.asarray(groupings["regularity"])
+    weeks = _iso_weeks(dates)
+    difference_rows = [
+        {"comparison": "irregular-regular", "method": method, **row}
+        for method in METHODS
+        for row in group_difference(
+            regularity == "irregular", regularity == "regular", targets,
+            probabilities[method], alerts[method], weeks, difference_replicates,
+            seed,
+        )
+    ]
+    _write_csv(
+        output_dir / "regularity_differences.csv",
+        ["comparison", "method", "metric", "point", "ci_low", "ci_high",
+         "replicates"],
+        difference_rows,
     )
 
     # Model summaries: association, not causation.
@@ -818,6 +908,11 @@ def interpret(
                 "post-activation training daily peaks; defined after the final "
                 "test from training data only"
             ),
+            "difference_interval": (
+                "irregular minus regular; calendar-week blocks resampled with "
+                "replacement, clients held fixed, frozen alert decisions"
+            ),
+            "difference_replicates": difference_replicates,
         },
         "permutation_importance": {
             "model": "hgb", "split": "test", "scoring": "average_precision",

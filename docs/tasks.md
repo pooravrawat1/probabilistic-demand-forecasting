@@ -1,10 +1,8 @@
 # Project roadmap
 
-**Current status:** The source audit, analysis-ready data build, frozen client
-thresholds with target labels, leakage-safe modeling examples, baseline
-experiment protocol, and model selection with calibration are complete. The
-test-ready configuration `sel-cd5b7e11cb77` is pending sign-off. The next
-milestone is to run the final evaluation once. No final-test metric exists yet.
+**Current status:** All eight milestones are complete. The final test was run
+once on 2026-11-23 under selection `sel-cd5b7e11cb77`; see
+[results](results.md) and the [experiment protocol and run ledger](experiment.md).
 
 This is the project's ordered implementation plan. Check off an item only when
 its code, focused tests, generated-output manifest, and documentation agree.
@@ -182,21 +180,21 @@ the experiment record and all choices are frozen without consulting July–Decem
 
 ## Milestone 6: Run the final evaluation once
 
-- [ ] Confirm the test-ready configuration and output directory are immutable or
+- [x] Confirm the test-ready configuration and output directory are immutable or
   content-addressed before scoring the final period.
-- [ ] Evaluate each frozen method once on July–December 2014 using identical
+- [x] Evaluate each frozen method once on July–December 2014 using identical
   client-day keys.
-- [ ] Report test size, event prevalence, average precision, Brier score, and
+- [x] Report test size, event prevalence, average precision, Brier score, and
   precision/recall for the highest-risk 10% of client-days, with exact alert
   counts and tie behavior.
-- [ ] Produce PR, calibration/reliability, prevalence-over-time, and model
+- [x] Produce PR, calibration/reliability, prevalence-over-time, and model
   comparison plots with labeled axes, units, sample sizes, and split names.
-- [ ] Make paired method comparisons. Where sample size permits, compute
+- [x] Make paired method comparisons. Where sample size permits, compute
   uncertainty intervals by resampling calendar-week blocks rather than treating
   client-days as independent.
-- [ ] Save predictions, metrics, plots, environment information, runtime, and
+- [x] Save predictions, metrics, plots, environment information, runtime, and
   checksums under a unique experiment artifact directory.
-- [ ] Do not retune after seeing test results. Any later exploratory model must
+- [x] Do not retune after seeing test results. Any later exploratory model must
   be labeled post-test analysis rather than a replacement final evaluation.
 
 **Milestone 6 is done when:** the final numbers and figures are reproducible
@@ -204,39 +202,40 @@ from the frozen run and every method was scored on the same rows.
 
 ## Milestone 7: Interpretation and robustness
 
-- [ ] Cluster clients using normalized training-period profiles only; document
+- [x] Cluster clients using normalized training-period profiles only; document
   cluster-count selection and assess stability.
-- [ ] Report test performance by client and training-derived cluster, including
+- [x] Report test performance by client and training-derived cluster, including
   subgroup size and prevalence so small groups are not overinterpreted.
-- [ ] Summarize logistic coefficients and tree permutation importance using only
+- [x] Summarize logistic coefficients and tree permutation importance using only
   supported interpretations; do not treat feature importance as causality.
-- [ ] Inspect representative correct alerts, missed spikes, and false alerts
+- [x] Inspect representative correct alerts, missed spikes, and false alerts
   without changing the frozen evaluation pipeline.
-- [ ] Review the 25 audit-flagged extreme client-days against neighboring
+- [x] Review the 25 audit-flagged extreme client-days against neighboring
   readings, record any evidence-based confirmed errors, and run a clearly labeled
   sensitivity analysis with confirmed errors removed.
-- [ ] Discuss drift, heterogeneity, missing contextual causes, the client-specific
+- [x] Discuss drift, heterogeneity, missing contextual causes, the client-specific
   target definition, daylight-saving exclusions, dependence between observations,
   and limits on generalizing to unseen clients.
 
 ## Milestone 8: Final deliverables and reproducibility release
 
-- [ ] Create `docs/experiment.md` with the frozen protocol and a run ledger.
-- [ ] Create `docs/results.md` with final tables, plot references, uncertainty,
+- [x] Create `docs/experiment.md` with the frozen protocol and a run ledger.
+- [x] Create `docs/results.md` with final tables, plot references, uncertainty,
   robustness checks, and conclusions tied to the research questions.
-- [ ] Write the IEEE-format report of at least four pages covering question,
+- [x] Write the IEEE-format report of at least four pages covering question,
   data, audit, methods, results, limits, and conclusion.
-- [ ] Prepare a 10-minute presentation consistent with the report and final
+- [x] Prepare a 10-minute presentation consistent with the report and final
   experiment artifacts.
-- [ ] Add a single documented pipeline entry point (for example `reproduce`)
+- [x] Add a single documented pipeline entry point (for example `reproduce`)
   that runs data construction, examples, frozen experiments, evaluation, and
   figures in dependency order.
-- [ ] Add automated checks for formatting/linting, unit tests, synthetic
+- [x] Add automated checks for linting (`ruff check`; the code is not
+  auto-formatted, so no format check is enforced), unit tests, synthetic
   end-to-end execution, and documentation links. Keep the full-data experiment
   as a documented local workflow if it is too large for continuous integration.
-- [ ] From a clean checkout, recreate the environment, obtain the source, run
+- [x] From a clean checkout, recreate the environment, obtain the source, run
   the pipeline, and compare manifests/checksums and reported metrics.
-- [ ] Update the README status and quick-start commands; verify that all links,
+- [x] Update the README status and quick-start commands; verify that all links,
   tables, figures, and citations resolve.
 
 **Project completion means:** another person can rebuild the modeling data,

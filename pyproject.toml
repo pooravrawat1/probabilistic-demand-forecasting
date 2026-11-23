@@ -35,3 +35,6 @@ select = ["E4", "E7", "E9", "F"]
 # must keep matching, so they are not edited for lint findings.
 "src/demand_forecasting/calibration.py" = ["F401", "F841"]
 "src/demand_forecasting/final_test.py" = ["F401", "F841"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

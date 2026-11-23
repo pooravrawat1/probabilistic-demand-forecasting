@@ -62,3 +62,4 @@ cluster_k = [3, 4, 5, 6]
 stability_bootstraps = 200
 permutation_repeats = 5
 example_count = 5
+difference_replicates = 1000

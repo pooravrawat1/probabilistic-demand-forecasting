@@ -14,6 +14,7 @@ from demand_forecasting.build import _sha256
 from demand_forecasting.interpretation import (
     classify_extreme_day,
     cluster_clients,
+    group_difference,
     normalize_profiles,
     regularity_groups,
     subgroup_metrics,
@@ -73,6 +74,7 @@ CONFIG = {
         "stability_bootstraps": 10,
         "permutation_repeats": 2,
         "example_count": 3,
+        "difference_replicates": 20,
     },
 }
 CLIENTS = [f"MT_{index:03d}" for index in range(1, 11)]
@@ -292,6 +294,24 @@ class InterpretationUnitTest(unittest.TestCase):
         self.assertIsNone(y["average_precision"])
         self.assertIsNone(y["alert_recall"])
         self.assertEqual(y["alert_precision"], 0.0)
+
+    def test_group_difference_point_and_determinism(self) -> None:
+        targets = np.array([1, 0, 1, 0, 1, 0, 0, 1])
+        probabilities = np.array([0.9, 0.1, 0.2, 0.8, 0.7, 0.3, 0.4, 0.6])
+        alerts = np.array([1, 0, 0, 1, 1, 0, 0, 0])
+        first = np.array([True] * 4 + [False] * 4)
+        weeks = np.array(["a", "b"] * 4)
+        arguments = (first, ~first, targets, probabilities, alerts, weeks, 30, 3)
+        rows = {row["metric"]: row for row in group_difference(*arguments)}
+        self.assertAlmostEqual(rows["average_precision"]["point"], 5 / 6 - 1.0)
+        self.assertAlmostEqual(
+            rows["brier"]["point"],
+            (0.01 + 0.01 + 0.64 + 0.64) / 4 - (0.09 + 0.09 + 0.16 + 0.16) / 4,
+        )
+        self.assertAlmostEqual(rows["alert_precision"]["point"], 0.5 - 1.0)
+        self.assertAlmostEqual(rows["alert_recall"]["point"], 0.5 - 0.5)
+        self.assertLessEqual(rows["brier"]["ci_low"], rows["brier"]["ci_high"])
+        self.assertEqual(group_difference(*arguments), list(rows.values()))
 
     def test_classify_extreme_day(self) -> None:
         quiet = [1.0] * 8
