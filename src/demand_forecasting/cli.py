@@ -87,6 +87,37 @@ def main() -> None:
     final_test.add_argument("--selection-dir", type=Path, required=True)
     final_test.add_argument("--examples-dir", type=Path, default=Path("data/examples"))
 
+    interpretation = commands.add_parser(
+        "interpret",
+        help="Post-test subgroup, importance, and sensitivity analysis",
+    )
+    interpretation.add_argument("--selection-dir", type=Path, required=True)
+    interpretation.add_argument("--examples-dir", type=Path, default=Path("data/examples"))
+    interpretation.add_argument("--processed-dir", type=Path, default=Path("data/processed"))
+    interpretation.add_argument("--labels-dir", type=Path, default=Path("data/labels"))
+    interpretation.add_argument("--audit-dir", type=Path, default=Path("data/audit"))
+
+    reproduction = commands.add_parser(
+        "reproduce",
+        help="Run every stage, from source to post-test analysis, in a fresh work directory",
+    )
+    reproduction.add_argument("--work-dir", type=Path, default=Path("reproduction"))
+    reproduction.add_argument(
+        "--source", type=Path, default=None,
+        help="Existing UCI ZIP or text source; downloaded when omitted",
+    )
+    reproduction.add_argument("--signed-by", required=True, help="Name recorded on the sign-off")
+    reproduction.add_argument(
+        "--compare-to", type=Path, default=None,
+        help="Reference selection directory to compare checksums and metrics against",
+    )
+
+    comparison = commands.add_parser(
+        "compare-runs", help="Compare checksums and test metrics of two runs"
+    )
+    comparison.add_argument("--reference", type=Path, required=True)
+    comparison.add_argument("--candidate", type=Path, required=True)
+
     args = parser.parse_args()
     with args.config.open("rb") as handle:
         config = tomllib.load(handle)
@@ -235,6 +266,54 @@ def main() -> None:
                         f"alert_recall={float(row['alert_recall']):.4f}"
                     )
         print(f"Final test outputs: {output_dir}")
+    elif args.command == "interpret":
+        from .interpretation import interpret
+
+        record = interpret(
+            args.selection_dir,
+            args.examples_dir,
+            args.processed_dir,
+            args.labels_dir,
+            args.audit_dir,
+            config,
+        )
+        clusters = record["clusters"]
+        extremes = record["extreme_days"]
+        print(
+            f"Post-test analysis for {record['selection_id']}: "
+            f"k={clusters['chosen_k']} clusters with sizes {clusters['sizes']}"
+        )
+        print(
+            f"Extreme days: {extremes['flagged']} flagged, "
+            f"{extremes['confirmed_errors']} confirmed errors"
+        )
+        print(f"Interpretation outputs: {args.selection_dir / 'interpretation'}")
+
+    elif args.command == "reproduce":
+        from .reproduce import compare_runs, reproduce
+
+        record = reproduce(config, args.work_dir, args.signed_by, source=args.source)
+        print(f"Reproduction: {record['selection_dir']}")
+        if args.compare_to is not None:
+            _report_comparison(
+                compare_runs(args.compare_to, Path(record["selection_dir"]))
+            )
+    elif args.command == "compare-runs":
+        from .reproduce import compare_runs
+
+        _report_comparison(compare_runs(args.reference, args.candidate))
+
+
+def _report_comparison(result: dict) -> None:
+    failed = [entry for entry in result["checks"] if not entry["match"]]
+    print(f"Checks: {len(result['checks'])}, mismatches: {len(failed)}")
+    for entry in failed:
+        print(
+            f"  MISMATCH {entry['check']}: reference={entry['reference']} "
+            f"candidate={entry['candidate']}"
+        )
+    if failed:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

@@ -309,10 +309,9 @@ class SelectionTest(unittest.TestCase):
             second_dir, "selection_predictions.parquet"
         )
         for left, right in zip(first_pred, second_pred):
-            strip = lambda row: {
-                k: v for k, v in row.items() if k != "experiment_id"
-            }
-            self.assertEqual(strip(left), strip(right))
+            left.pop("experiment_id", None)
+            right.pop("experiment_id", None)
+            self.assertEqual(left, right)
 
     def test_determinism(self) -> None:
         self._write_examples()

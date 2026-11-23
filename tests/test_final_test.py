@@ -14,7 +14,6 @@ import numpy as np
 
 from demand_forecasting.final_test import (
     _iso_weeks,
-    _payload_hash,
     evaluate_test,
     sign_off,
 )
@@ -276,10 +275,6 @@ class FinalTestCase(unittest.TestCase):
             methods,
             {"client_prevalence", "weekly_pattern", "logistic", "hgb"},
         )
-        kinds = {
-            (row["method"], row["probability_kind"], row["primary"])
-            for row in metrics
-        }
         self.assertEqual(len(metrics), 6)
         ready = json.loads((selection_dir / "test_ready.json").read_text())
         for row in metrics:
