@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 from pathlib import Path
 import tomllib
 
@@ -72,6 +73,19 @@ def main() -> None:
     )
     calibration.add_argument("--selection-dir", type=Path, required=True)
     calibration.add_argument("--examples-dir", type=Path, default=Path("data/examples"))
+
+    signoff = commands.add_parser(
+        "sign-off", help="Record human sign-off on the frozen test-ready config"
+    )
+    signoff.add_argument("--selection-dir", type=Path, required=True)
+    signoff.add_argument("--by", required=True, help="Name of the approver")
+
+    final_test = commands.add_parser(
+        "evaluate-test",
+        help="Run the one-shot final evaluation on the test split",
+    )
+    final_test.add_argument("--selection-dir", type=Path, required=True)
+    final_test.add_argument("--examples-dir", type=Path, default=Path("data/examples"))
 
     args = parser.parse_args()
     with args.config.open("rb") as handle:
@@ -189,6 +203,38 @@ def main() -> None:
                 f"primary={model['primary_probability']}"
             )
         print(f"Test-ready config: {args.selection_dir / 'test_ready.json'}")
+    elif args.command == "sign-off":
+        from .final_test import sign_off
+
+        record = sign_off(args.selection_dir, args.by)
+        print(
+            f"Signed off {record['selection_id']} as {args.by} "
+            f"at {record['sign_off']['signed_at']}"
+        )
+    elif args.command == "evaluate-test":
+        from .final_test import evaluate_test
+
+        record = evaluate_test(
+            args.selection_dir,
+            args.examples_dir,
+            config,
+        )
+        test = record["test"]
+        print(
+            f"Final test for {record['selection_id']}: n={test['n']:,} "
+            f"positives={test['positives']:,} prevalence={test['prevalence']:.4f}"
+        )
+        output_dir = args.selection_dir / "final_test"
+        with (output_dir / "test_metrics.csv").open() as handle:
+            for row in csv.DictReader(handle):
+                if row["probability_kind"] == "raw":
+                    print(
+                        f"  {row['method']}: AP={float(row['average_precision']):.4f} "
+                        f"brier={float(row['brier']):.4f} "
+                        f"alert_precision={float(row['alert_precision']):.4f} "
+                        f"alert_recall={float(row['alert_recall']):.4f}"
+                    )
+        print(f"Final test outputs: {output_dir}")
 
 
 if __name__ == "__main__":
