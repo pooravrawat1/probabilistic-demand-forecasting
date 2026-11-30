@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>Probabilistic demand forecasting — presentation</title>
+<style>
+:root{color-scheme:light;--ink:#111;--muted:#555;--line:#c9c9c9;--paper:#fff;--soft:#f3f3f3}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--paper);color:var(--ink);font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
+body{overflow:hidden}
+button{font:inherit}
+.deck{height:100dvh;display:flex;flex-direction:column}
+.topbar,.footer{display:flex;align-items:center;justify-content:space-between;border-color:var(--ink);flex:none}
+.topbar{height:52px;border-bottom:1px solid;padding:0 clamp(20px,3vw,54px);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.brand{font-weight:700}.topbar .right{color:var(--muted)}
+.slide{display:none;flex:1;min-height:0;padding:clamp(24px,4vw,68px) clamp(20px,6vw,110px) clamp(16px,3vw,42px);overflow:auto}
+.slide.active{display:flex;flex-direction:column}
+.kicker{font-size:13px;text-transform:uppercase;letter-spacing:.14em;font-weight:700;margin:0 0 24px}
+h1,h2,h3,p{margin-top:0}
+h1{font-size:clamp(52px,8.3vw,140px);line-height:.94;letter-spacing:-.065em;font-weight:700;max-width:1100px;margin-bottom:30px}
+h2{font-size:clamp(38px,5.4vw,88px);line-height:1.02;letter-spacing:-.055em;font-weight:700;max-width:1200px;margin-bottom:30px}
+h3{font-size:clamp(21px,2.1vw,34px);line-height:1.15;letter-spacing:-.03em}
+p,li{font-size:clamp(17px,1.55vw,25px);line-height:1.32;max-width:980px}
+.small{font-size:clamp(13px,1vw,17px);line-height:1.42;color:var(--muted)}
+.lead{font-size:clamp(23px,2.6vw,43px);line-height:1.16;letter-spacing:-.035em;max-width:1080px}
+.rule{border-top:1px solid var(--ink);margin:24px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,70px);align-items:start}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.card{border-top:1px solid var(--ink);padding-top:14px}
+.card p{font-size:clamp(15px,1.3vw,21px)}
+.big{font-size:clamp(74px,11vw,180px);font-weight:700;line-height:.85;letter-spacing:-.08em;font-variant-numeric:tabular-nums}
+.medium-num{font-size:clamp(45px,6vw,100px);font-weight:700;letter-spacing:-.065em;line-height:1}
+.caption{font-size:clamp(13px,1.1vw,18px);line-height:1.35;color:var(--muted);max-width:520px}
+.stack-bottom{margin-top:auto}
+.footer{height:58px;border-top:1px solid;padding:0 clamp(20px,3vw,54px);gap:20px}
+.progress{height:2px;background:var(--ink);position:absolute;bottom:56px;left:0;transition:width .25s ease}
+.controls{display:flex;gap:8px;align-items:center}
+.control{width:36px;height:32px;background:#fff;border:1px solid var(--ink);cursor:pointer}
+.control:hover,.control:focus-visible{background:var(--ink);color:#fff}
+.control:disabled{opacity:.3;cursor:default}
+.page{min-width:70px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:clamp(15px,1.35vw,22px);font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:500;color:var(--muted);font-size:clamp(12px,1vw,16px);text-transform:uppercase;letter-spacing:.07em}
+th,td{padding:14px 10px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{padding-left:0}
+tr:last-child td{border-bottom:1px solid var(--ink)}
+tr.emphasis{background:var(--ink);color:#fff;font-weight:700}
+tr.emphasis td{border-color:var(--ink)}
+.timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:20px;border-top:1px solid var(--ink)}
+.phase{border-right:1px solid var(--line);padding:18px 18px 10px 0;margin-right:18px}
+.phase:last-child{border:0;margin:0}
+.phase .year{font-size:clamp(18px,1.8vw,28px);font-weight:700}
+.phase .purpose{font-size:clamp(15px,1.2vw,20px);line-height:1.2;margin-top:24px}
+.phase .count{font-size:13px;color:var(--muted);margin-top:8px}
+.bar-row{display:grid;grid-template-columns:180px 1fr 70px;align-items:center;gap:18px;margin:18px 0;font-size:clamp(15px,1.3vw,21px)}
+.bar-track{height:clamp(22px,2.5vw,40px);border:1px solid var(--ink)}
+.bar-fill{height:100%;background:var(--ink)}
+.bar-fill.light{background:#999}
+.bar-value{text-align:right;font-variant-numeric:tabular-nums}
+.fraction{display:grid;grid-template-columns:2fr 1fr;border:1px solid var(--ink);height:80px;margin-top:24px}
+.fraction>div{display:flex;align-items:center;padding:18px;font-size:clamp(20px,2vw,32px);font-weight:700}
+.fraction>div:first-child{background:var(--ink);color:#fff}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:35px}
+.metric-list{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:15px}
+.metric{border-top:1px solid var(--ink);padding-top:12px}
+.metric strong{display:block;font-size:clamp(32px,4.3vw,70px);letter-spacing:-.06em}
+.metric span{font-size:clamp(13px,1.1vw,18px)}
+.narrative{max-width:780px}
+.narrative li{margin-bottom:16px}
+.source{font-size:12px;color:var(--muted);margin-top:auto;padding-top:20px}
+.source a{color:inherit}
+.dotline{display:flex;gap:5px;margin:20px 0 10px}.dotline i{height:18px;flex:1;background:#ddd}.dotline i.dark{background:#111}
+@media(max-width:760px){.topbar .right,.note{display:none}.slide{padding:28px 22px}.grid2,.grid3,.columns,.metric-list{grid-template-columns:1fr}.timeline{grid-template-columns:repeat(2,1fr)}.phase{margin-bottom:10px}.bar-row{grid-template-columns:95px 1fr 45px;gap:9px}.footer{height:50px}.progress{bottom:48px}body{overflow:hidden}h1{font-size:clamp(45px,12vw,80px)}h2{font-size:clamp(36px,9vw,65px)}}
+@media print{body{overflow:visible}.topbar,.footer,.progress{display:none}.deck{height:auto}.slide,.slide.active{display:flex;min-height:100vh;height:100vh;page-break-after:always;break-after:page;padding:5vw 6vw;overflow:hidden}.slide:last-child{page-break-after:auto}@page{size:landscape;margin:0}}
+</style>
+</head>
+<body>
+<div class="deck">
+<header class="topbar"><span class="brand">probabilistic demand forecasting</span><span class="right">poorav rawat · research presentation</span></header>
+<main id="slides">
+<section class="slide active" aria-label="slide 1: title">
+<p class="kicker">01 / research question</p>
+<h1>Who will spike tomorrow?</h1>
+<p class="lead stack-bottom">Day-ahead probabilities for unusually high electricity demand, one client at a time.</p>
+<p class="source">UCI Electricity Load Diagrams 2011–2014 · 342 eligible clients · July–December 2014 final test</p>
+</section>
+<section class="slide" aria-label="slide 2: definition">
+<p class="kicker">02 / definition</p>
+<h2>A spike is relative to the client.</h2>
+<div class="grid2 stack-bottom">
+<div><div class="big">90th</div><p class="caption">percentile of that client's valid daily peaks during 2012–2013, fitted once and frozen</p></div>
+<div class="card"><h3>The forecast</h3><p>At the end of day <em>d</em>, estimate whether the highest 15-minute load on day <em>d + 1</em> will be strictly above that threshold.</p><p class="small">The target is peak kW. It is not a grid-wide peak or an energy-total forecast.</p></div>
+</div>
+</section>
+<section class="slide" aria-label="slide 3: data">
+<p class="kicker">03 / source and audit</p>
+<h2>51.9 million readings.<br>342 clients in scope.</h2>
+<div class="grid3 stack-bottom">
+<div class="card"><div class="medium-num">370</div><p>client columns in the raw 15-minute dataset</p></div>
+<div class="card"><div class="medium-num">342</div><p>clients with sustained activation and at least 180 valid training days</p></div>
+<div class="card"><div class="medium-num">8</div><p>daylight-saving transition dates excluded from modeling</p></div>
+</div>
+<p class="source">No missing, negative, duplicate, or off-grid source values. Long zero runs motivated the activation rule. Source: UCI dataset; full audit in docs/data_audit.md.</p>
+</section>
+<section class="slide" aria-label="slide 4: chronological design">
+<p class="kicker">04 / study design</p>
+<h2>Time moves in one direction.</h2>
+<div class="timeline stack-bottom">
+<div class="phase"><div class="year">2012–13</div><div class="purpose">train thresholds, scales, baselines, models</div><div class="count">240,674 examples</div></div>
+<div class="phase"><div class="year">jan–mar ’14</div><div class="purpose">choose model settings</div><div class="count">30,438 examples</div></div>
+<div class="phase"><div class="year">apr–jun ’14</div><div class="purpose">check calibration</div><div class="count">31,122 examples</div></div>
+<div class="phase"><div class="year">jul–dec ’14</div><div class="purpose">one frozen final test</div><div class="count">62,586 examples</div></div>
+</div>
+<p class="source">Features use readings no later than the forecast day. Splits are assigned by target date. 2011 serves as history and audit context.</p>
+</section>
+<section class="slide" aria-label="slide 5: methods">
+<p class="kicker">05 / methods</p>
+<h2>Four methods.<br>The same client-days.</h2>
+<div class="grid2 stack-bottom">
+<div class="card"><h3>Simple references</h3><p>Client prevalence: the training spike rate.</p><p>Weekly pattern: weekday spike rate, smoothed toward the client's overall rate.</p></div>
+<div class="card"><h3>Models using recent load</h3><p>Logistic regression and histogram gradient boosting.</p><p>Both use the same 27 past-only load and known-calendar features.</p></div>
+</div>
+<p class="source">32 model configurations were evaluated on the selection split. Choices were frozen before the final test.</p>
+</section>
+<section class="slide" aria-label="slide 6: alert budget">
+<p class="kicker">06 / decision rule</p>
+<h2>Only the riskiest 10% get an alert.</h2>
+<div class="grid2 stack-bottom"><div><div class="big">6,259</div><p class="caption">alerts available for 62,586 client-days in the final test</p></div>
+<div class="card"><h3>What we measured</h3><p>Average precision for ranking. Brier score for probability accuracy. Precision and recall within the fixed alert budget.</p><p class="small">Risk ties use client ID and target date. Every method gets the same budget.</p></div></div>
+</section>
+<section class="slide" aria-label="slide 7: final results">
+<p class="kicker">07 / final test</p>
+<h2>Recent load changes the ranking.</h2>
+<table class="stack-bottom"><thead><tr><th>method</th><th>avg. precision ↑</th><th>brier ↓</th><th>alert precision ↑</th><th>alert recall ↑</th></tr></thead>
+<tbody><tr><td>client prevalence</td><td>0.1195</td><td>0.0919</td><td>0.1741</td><td>0.1701</td></tr>
+<tr><td>weekly pattern</td><td>0.1447</td><td>0.0908</td><td>0.1786</td><td>0.1745</td></tr>
+<tr><td>logistic regression</td><td>0.6769</td><td>0.0528</td><td>0.6332</td><td>0.6184</td></tr>
+<tr class="emphasis"><td>gradient boosting</td><td>0.7225</td><td>0.0485</td><td>0.6642</td><td>0.6487</td></tr></tbody></table>
+<p class="source">July–December 2014 · 62,586 client-days · 6,408 spikes (10.24%). Raw model probabilities are primary.</p>
+</section>
+<section class="slide" aria-label="slide 8: captured spikes">
+<p class="kicker">08 / operational result</p>
+<h2>4,157 spikes found in 6,259 alerts.</h2>
+<div class="stack-bottom">
+<div class="bar-row"><span>gradient boosting</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-value">4,157</span></div>
+<div class="bar-row"><span>logistic</span><div class="bar-track"><div class="bar-fill light" style="width:95.3%"></div></div><span class="bar-value">3,963</span></div>
+<div class="bar-row"><span>weekly pattern</span><div class="bar-track"><div class="bar-fill light" style="width:26.9%"></div></div><span class="bar-value">1,118</span></div>
+<div class="bar-row"><span>client prevalence</span><div class="bar-track"><div class="bar-fill light" style="width:26.2%"></div></div><span class="bar-value">1,090</span></div>
+</div>
+<p class="source">Bars show true spikes among each method's 6,259 alerts. Gradient boosting captures 64.9% of all 6,408 test spikes.</p>
+</section>
+<section class="slide" aria-label="slide 9: uncertainty">
+<p class="kicker">09 / paired comparison</p>
+<h2>The HGB advantage held across weeks.</h2>
+<div class="metric-list stack-bottom">
+<div class="metric"><strong>+0.578</strong><span>average precision vs weekly pattern<br>95% interval [0.553, 0.601]</span></div>
+<div class="metric"><strong>+0.046</strong><span>average precision vs logistic<br>95% interval [0.034, 0.058]</span></div>
+<div class="metric"><strong>+0.031</strong><span>alert precision vs logistic<br>95% interval [0.020, 0.044]</span></div>
+</div>
+<p class="source">1,000 paired bootstrap resamples of calendar weeks. Intervals describe variation over weeks for these clients, not new-client performance.</p>
+</section>
+<section class="slide" aria-label="slide 10: interpretation">
+<p class="kicker">10 / post-test interpretation</p>
+<h2>Yesterday's peak carried the most signal.</h2>
+<div class="grid2 stack-bottom">
+<div class="card"><h3>Model reliance</h3><p>Shuffling yesterday's peak relative to the client threshold reduced HGB average precision by 0.185, more than any other feature.</p><p class="small">Permutation importance describes association, not cause.</p></div>
+<div class="card"><h3>Where alerts fail</h3><p>False alerts were often near misses: the median target peak reached 95.8% of the threshold.</p><p>Missed spikes often began after quiet history and exceeded the threshold by only 3.6% at the median.</p></div>
+</div>
+</section>
+<section class="slide" aria-label="slide 11: scope and conclusion">
+<p class="kicker">11 / conclusion</p>
+<h2>Strong signal.<br>Defined scope.</h2>
+<div class="grid2 stack-bottom">
+<div><p class="lead">Recent consumption helps rank next-day client spikes far better than historical or weekday rates.</p></div>
+<div class="card"><h3>Keep the boundary clear</h3><p>Known clients only. One July–December test period. Client-relative spikes, not system peaks. No weather, holiday, tariff, or outage context.</p><p class="small">The frozen run was reproduced with 49 matching checks and zero mismatches on the same machine.</p></div>
+</div>
+<p class="source">Full methodology and results: docs/presentation_brief.md · final research branch: milestone-6-final-test.</p>
+</section>
+</main>
+<div class="progress" id="progress"></div>
+<footer class="footer"><span class="note">use ← → or space · press f for fullscreen · print for pdf</span><div class="controls"><button class="control" id="prev" aria-label="previous slide">←</button><button class="control" id="next" aria-label="next slide">→</button><span class="page" id="page" aria-live="polite">01 / 11</span></div></footer>
+</div>
+<script>
+const slides=[...document.querySelectorAll(".slide")];
+const page=document.getElementById("page"),progress=document.getElementById("progress");
+const prev=document.getElementById("prev"),next=document.getElementById("next");
+let index=0;
+function show(n,push=true){index=Math.max(0,Math.min(slides.length-1,n));slides.forEach((s,i)=>{s.classList.toggle("active",i===index);s.setAttribute("aria-hidden",i===index?"false":"true")});page.textContent=String(index+1).padStart(2,"0")+" / "+String(slides.length).padStart(2,"0");progress.style.width=((index+1)/slides.length*100)+"%";prev.disabled=index===0;next.disabled=index===slides.length-1;document.title=slides[index].getAttribute("aria-label")+" — probabilistic demand forecasting";if(push)history.replaceState(null,"","#"+(index+1))}
+prev.addEventListener("click",()=>show(index-1));next.addEventListener("click",()=>show(index+1));
+window.addEventListener("keydown",e=>{if(["ArrowRight","PageDown"," "].includes(e.key)){e.preventDefault();show(index+1)}else if(["ArrowLeft","PageUp"].includes(e.key)){e.preventDefault();show(index-1)}else if(e.key==="Home"){show(0)}else if(e.key==="End"){show(slides.length-1)}else if(e.key.toLowerCase()==="f"){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()}});
+window.addEventListener("hashchange",()=>show((parseInt(location.hash.slice(1),10)||1)-1,false));
+show((parseInt(location.hash.slice(1),10)||1)-1,false);
+</script>
+</body>
+</html>
