@@ -170,8 +170,16 @@ tr.emphasis td{border-color:var(--ink)}
 <div class="card"><h3>Where alerts fail</h3><p>False alerts were often near misses: the median target peak reached 95.8% of the threshold.</p><p>Missed spikes often began after quiet history and exceeded the threshold by only 3.6% at the median.</p></div>
 </div>
 </section>
-<section class="slide" aria-label="slide 11: scope and conclusion">
-<p class="kicker">11 / conclusion</p>
+<section class="slide" aria-label="slide 11: real-world use">
+<p class="kicker">11 / potential use</p>
+<h2>Turn a risk ranking into a daily review list.</h2>
+<div class="grid2 stack-bottom">
+<div><div class="big">10%</div><p class="caption">of client-days sent for review, using the same fixed alert budget as the test</p></div>
+<div class="card"><h3>A possible workflow</h3><p>At the end of each day, rank known clients by tomorrow's spike probability. A team reviews the highest-risk cases and decides whether any action is useful.</p><p class="small">The study measured prediction quality. It did not test an intervention or show that an alert prevents a spike.</p></div>
+</div>
+</section>
+<section class="slide" aria-label="slide 12: scope and conclusion">
+<p class="kicker">12 / conclusion</p>
 <h2>Strong signal.<br>Defined scope.</h2>
 <div class="grid2 stack-bottom">
 <div><p class="lead">Recent consumption helps rank next-day client spikes far better than historical or weekday rates.</p></div>
@@ -181,7 +189,7 @@ tr.emphasis td{border-color:var(--ink)}
 </section>
 </main>
 <div class="progress" id="progress"></div>
-<footer class="footer"><span class="note">use ← → or space · press f for fullscreen · print for pdf</span><div class="controls"><button class="control" id="prev" aria-label="previous slide">←</button><button class="control" id="next" aria-label="next slide">→</button><span class="page" id="page" aria-live="polite">01 / 11</span></div></footer>
+<footer class="footer"><span class="note">use ← → or space · press f for fullscreen · print for pdf</span><div class="controls"><button class="control" id="prev" aria-label="previous slide">←</button><button class="control" id="next" aria-label="next slide">→</button><span class="page" id="page" aria-live="polite">01 / 12</span></div></footer>
 </div>
 <script>
 const slides=[...document.querySelectorAll(".slide")];

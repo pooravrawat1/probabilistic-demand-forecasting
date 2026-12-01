@@ -2,6 +2,8 @@
 
 A browser presentation of the completed probabilistic demand forecasting study. It is self-contained and does not load fonts, scripts, charts, or data from the network.
 
+The [speaker script](speaker_script.md) follows all 12 slides, with timing, spoken text, transitions, and likely questions.
+
 From the repository root:
 
 ```sh
