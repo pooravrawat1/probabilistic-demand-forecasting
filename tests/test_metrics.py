@@ -4,7 +4,6 @@ import math
 from datetime import date, timedelta
 import unittest
 
-import numpy as np
 
 from demand_forecasting.metrics import alert_ranking, evaluate
 

@@ -1,0 +1,185 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{default}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\graphicspath{{../docs/figures/}}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+
+\title{Day-Ahead Probabilistic Forecasting of Client-Level Electricity Demand Spikes}
+\author{Poorav Rawat}
+\date{}
+
+% Ten-minute talk: ten content slides, about one minute each.
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+\begin{frame}{The question}
+At the end of each day, how likely is it that a client's peak demand tomorrow
+will be unusually high for that client?
+\begin{itemize}
+\item \textbf{Spike:} tomorrow's peak 15-minute load exceeds the client's own
+90th-percentile daily peak from 2012--2013.
+\item \textbf{Primary question:} does recent consumption predict spikes better
+than a client's historical rate or its weekday pattern?
+\item \textbf{Secondary question:} does performance differ between clients
+with regular and irregular use?
+\item \textbf{Use:} alert on the 10\% of client-days ranked most at risk.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Data and audit}
+UCI Electricity Load Diagrams 2011--2014: 370 clients, 15-minute load in kW,
+51.9 million readings.
+\begin{itemize}
+\item No missing, negative, or duplicated values. About 20\% zeros, mostly
+before clients start reporting.
+\item 342 clients eligible (at least 180 valid training days); 28 excluded.
+\item Eight daylight-saving dates excluded: the source sums the repeated hour.
+\item 25 extreme client-days flagged for review and kept.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Design: nothing from the future}
+\begin{center}
+\begin{tabular}{llr}
+\toprule
+Split & Period & Client-days \\
+\midrule
+Training & 2012--2013 & 240{,}674 \\
+Selection & Jan--Mar 2014 & 30{,}438 \\
+Calibration & Apr--Jun 2014 & 31{,}122 \\
+Test & Jul--Dec 2014 & 62{,}586 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item Thresholds, scales, and models fitted on training data only.
+\item 27 features from days up to today, scaled by the client's threshold.
+\item Configuration hashed and signed off; test scored once; outputs read-only.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Methods compared}
+\begin{itemize}
+\item \textbf{Client prevalence:} the client's training spike rate.
+\item \textbf{Weekly pattern:} the client's spike rate for that weekday.
+\item \textbf{Logistic regression} on the 27 features.
+\item \textbf{Histogram gradient boosting (HGB)} on the same features.
+\end{itemize}
+\medskip
+Metrics: average precision (ranking), Brier score (probability accuracy),
+precision and recall of the top-10\% alerts.\\
+Uncertainty: 1{,}000 bootstrap resamples of calendar weeks, paired across
+methods.
+\end{frame}
+
+\begin{frame}{Final test result}
+July--December 2014: 62{,}586 client-days, 6{,}408 spikes (10.2\%), 6{,}259
+alerts per method.
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+Method & Avg. precision & Brier & Alert precision & Alert recall \\
+\midrule
+Client prevalence & 0.120 & 0.0919 & 0.174 & 0.170 \\
+Weekly pattern & 0.145 & 0.0908 & 0.179 & 0.174 \\
+Logistic regression & 0.677 & 0.0528 & 0.633 & 0.618 \\
+HGB & \textbf{0.723} & \textbf{0.0485} & \textbf{0.664} & \textbf{0.649} \\
+\bottomrule
+\end{tabular}
+\end{center}
+HGB caught 4{,}157 spikes in its alerts; the weekly pattern caught 1{,}118.
+\end{frame}
+
+\begin{frame}{How sure are we?}
+\begin{columns}
+\begin{column}{0.52\textwidth}
+\includegraphics[width=\textwidth]{pr_curves.png}
+\end{column}
+\begin{column}{0.46\textwidth}
+Average-precision differences, 95\% intervals:
+\begin{itemize}
+\item HGB $-$ weekly pattern:\\ $+0.578$ $[0.553, 0.601]$
+\item HGB $-$ logistic:\\ $+0.046$ $[0.034, 0.058]$
+\item Weekly $-$ prevalence:\\ $+0.025$ $[0.008, 0.043]$
+\end{itemize}
+The weekly pattern does not detectably improve alerts over prevalence.
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Regular and irregular clients (post-test)}
+Three equal groups by variability of training-period daily peaks.
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+Group & Spike rate & HGB avg. precision & HGB Brier & HGB alert recall \\
+\midrule
+Regular & 0.091 & 0.691 & 0.0462 & 0.610 \\
+Intermediate & 0.084 & 0.672 & 0.0441 & 0.608 \\
+Irregular & 0.132 & 0.775 & 0.0553 & 0.702 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item Irregular clients: spikes ranked better ($+0.084$ $[0.055, 0.110]$),
+probabilities less accurate.
+\item They also had more spikes, which raises both numbers on its own.
+\item Per client, HGB average precision runs from 0.06 (10th percentile) to
+0.85 (90th).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{What the model relies on, and where it fails}
+\begin{columns}
+\begin{column}{0.5\textwidth}
+\includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{permutation_importance.png}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+\item Yesterday's peak relative to the threshold matters most. This is
+association, not cause.
+\item \textbf{Correct alerts} continue a run of spikes.
+\item \textbf{False alerts} are near misses: median peak at 96\% of the
+threshold.
+\item \textbf{Missed spikes} are marginal: median 3.6\% over the threshold
+after a quiet day.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Robustness and limits}
+\begin{itemize}
+\item \textbf{Extreme days:} 4 of 25 confirmed as errors, all on
+daylight-saving dates already excluded. Removing all 25 moves no metric by
+more than 0.0015.
+\item \textbf{Drift:} spike rate ranged from 4.6\% to 10.2\% across splits;
+only one half-year was tested.
+\item \textbf{Context:} no weather, holidays, tariffs, or outage data.
+\item \textbf{Target:} unusual for the client, not a system peak.
+\item \textbf{Scope:} clients seen in training only; nothing is claimed for
+new clients.
+\item \textbf{Reproducible:} one command rebuilds everything and checks it
+against the recorded run.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Conclusions}
+\begin{enumerate}
+\item Recent consumption predicts next-day spikes far better than historical
+or weekday rates: 65\% of spikes caught within a 10\% alert budget, against
+17\%.
+\item Gradient boosting is modestly but consistently better than logistic
+regression.
+\item Weekday information alone adds little.
+\item Next: weather and calendar context, and clients without history.
+\end{enumerate}
+\end{frame}
+
+\end{document}

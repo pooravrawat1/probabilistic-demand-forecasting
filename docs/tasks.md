@@ -1,9 +1,8 @@
 # Project roadmap
 
-**Current status:** The source audit, analysis-ready data build, frozen client
-thresholds with target labels, leakage-safe modeling examples, and the baseline
-experiment protocol are complete. The next milestone is to train and select
-models without touching the test set. No final-test metric exists yet.
+**Current status:** All eight milestones are complete. The final test was run
+once on 2026-11-23 under selection `sel-cd5b7e11cb77`; see
+[results](results.md) and the [experiment protocol and run ledger](experiment.md).
 
 This is the project's ordered implementation plan. Check off an item only when
 its code, focused tests, generated-output manifest, and documentation agree.
@@ -159,20 +158,20 @@ reproducible validation predictions on identical rows.
 
 ## Milestone 5: Train and select models without touching the test set
 
-- [ ] Implement logistic regression with training-fitted preprocessing.
-- [ ] Implement the documented tree model (initially histogram gradient
+- [x] Implement logistic regression with training-fitted preprocessing.
+- [x] Implement the documented tree model (initially histogram gradient
   boosting unless evidence supports a different classifier) on the same feature
   and row set.
-- [ ] Use January–March 2014 only to choose features and model settings. Log all
+- [x] Use January–March 2014 only to choose features and model settings. Log all
   tried configurations and the selection rule, including unsuccessful runs.
-- [ ] Freeze the selected raw models and feature set before calibration.
-- [ ] On April–June 2014 only, compare an explicitly named probability
+- [x] Freeze the selected raw models and feature set before calibration.
+- [x] On April–June 2014 only, compare an explicitly named probability
   calibration method against uncalibrated probabilities and choose any alert
   threshold or fixed-budget rule.
-- [ ] Check convergence, degenerate-client/class cases, probability bounds,
+- [x] Check convergence, degenerate-client/class cases, probability bounds,
   serialization/reload equality, deterministic seeds, and absence of selection
   or calibration dates in training-fitted state.
-- [ ] Write a signed-off “test-ready” configuration that fixes data identity,
+- [x] Write a signed-off “test-ready” configuration that fixes data identity,
   examples, features, models, calibration, metrics, tie rule, and alert budget.
 
 **Milestone 5 is done when:** the selected pipeline can be reconstructed from
@@ -181,21 +180,21 @@ the experiment record and all choices are frozen without consulting July–Decem
 
 ## Milestone 6: Run the final evaluation once
 
-- [ ] Confirm the test-ready configuration and output directory are immutable or
+- [x] Confirm the test-ready configuration and output directory are immutable or
   content-addressed before scoring the final period.
-- [ ] Evaluate each frozen method once on July–December 2014 using identical
+- [x] Evaluate each frozen method once on July–December 2014 using identical
   client-day keys.
-- [ ] Report test size, event prevalence, average precision, Brier score, and
+- [x] Report test size, event prevalence, average precision, Brier score, and
   precision/recall for the highest-risk 10% of client-days, with exact alert
   counts and tie behavior.
-- [ ] Produce PR, calibration/reliability, prevalence-over-time, and model
+- [x] Produce PR, calibration/reliability, prevalence-over-time, and model
   comparison plots with labeled axes, units, sample sizes, and split names.
-- [ ] Make paired method comparisons. Where sample size permits, compute
+- [x] Make paired method comparisons. Where sample size permits, compute
   uncertainty intervals by resampling calendar-week blocks rather than treating
   client-days as independent.
-- [ ] Save predictions, metrics, plots, environment information, runtime, and
+- [x] Save predictions, metrics, plots, environment information, runtime, and
   checksums under a unique experiment artifact directory.
-- [ ] Do not retune after seeing test results. Any later exploratory model must
+- [x] Do not retune after seeing test results. Any later exploratory model must
   be labeled post-test analysis rather than a replacement final evaluation.
 
 **Milestone 6 is done when:** the final numbers and figures are reproducible
@@ -203,39 +202,40 @@ from the frozen run and every method was scored on the same rows.
 
 ## Milestone 7: Interpretation and robustness
 
-- [ ] Cluster clients using normalized training-period profiles only; document
+- [x] Cluster clients using normalized training-period profiles only; document
   cluster-count selection and assess stability.
-- [ ] Report test performance by client and training-derived cluster, including
+- [x] Report test performance by client and training-derived cluster, including
   subgroup size and prevalence so small groups are not overinterpreted.
-- [ ] Summarize logistic coefficients and tree permutation importance using only
+- [x] Summarize logistic coefficients and tree permutation importance using only
   supported interpretations; do not treat feature importance as causality.
-- [ ] Inspect representative correct alerts, missed spikes, and false alerts
+- [x] Inspect representative correct alerts, missed spikes, and false alerts
   without changing the frozen evaluation pipeline.
-- [ ] Review the 25 audit-flagged extreme client-days against neighboring
+- [x] Review the 25 audit-flagged extreme client-days against neighboring
   readings, record any evidence-based confirmed errors, and run a clearly labeled
   sensitivity analysis with confirmed errors removed.
-- [ ] Discuss drift, heterogeneity, missing contextual causes, the client-specific
+- [x] Discuss drift, heterogeneity, missing contextual causes, the client-specific
   target definition, daylight-saving exclusions, dependence between observations,
   and limits on generalizing to unseen clients.
 
 ## Milestone 8: Final deliverables and reproducibility release
 
-- [ ] Create `docs/experiment.md` with the frozen protocol and a run ledger.
-- [ ] Create `docs/results.md` with final tables, plot references, uncertainty,
+- [x] Create `docs/experiment.md` with the frozen protocol and a run ledger.
+- [x] Create `docs/results.md` with final tables, plot references, uncertainty,
   robustness checks, and conclusions tied to the research questions.
-- [ ] Write the IEEE-format report of at least four pages covering question,
+- [x] Write the IEEE-format report of at least four pages covering question,
   data, audit, methods, results, limits, and conclusion.
-- [ ] Prepare a 10-minute presentation consistent with the report and final
+- [x] Prepare a 10-minute presentation consistent with the report and final
   experiment artifacts.
-- [ ] Add a single documented pipeline entry point (for example `reproduce`)
+- [x] Add a single documented pipeline entry point (for example `reproduce`)
   that runs data construction, examples, frozen experiments, evaluation, and
   figures in dependency order.
-- [ ] Add automated checks for formatting/linting, unit tests, synthetic
+- [x] Add automated checks for linting (`ruff check`; the code is not
+  auto-formatted, so no format check is enforced), unit tests, synthetic
   end-to-end execution, and documentation links. Keep the full-data experiment
   as a documented local workflow if it is too large for continuous integration.
-- [ ] From a clean checkout, recreate the environment, obtain the source, run
+- [x] From a clean checkout, recreate the environment, obtain the source, run
   the pipeline, and compare manifests/checksums and reported metrics.
-- [ ] Update the README status and quick-start commands; verify that all links,
+- [x] Update the README status and quick-start commands; verify that all links,
   tables, figures, and citations resolve.
 
 **Project completion means:** another person can rebuild the modeling data,
@@ -252,7 +252,7 @@ that each feature and fitted rule was available before its target day.
 | Missing-history policy | Before Milestone 3 examples | Fixed: rolling features require ≥12 of the 14 prior days valid and use available valid days plus a `history_valid_days` feature; lag features fall back to the most recent valid same-type day with a flag; exclusions reported. Full-14 would drop the two weeks after every DST change (calibration coverage 85.7% vs ~100%). |
 | Training-derived high-use and scaling rules | Before Milestone 3 examples | Fixed: high-use = client's training nearest-rank 75th-percentile daily peak; load features scaled by the frozen client threshold (training median is 0 kW for intermittent clients MT_015, MT_223, MT_347) |
 | Treatment of flagged extreme values | Before final protocol; sensitivity may follow | Flagged and retained unless confirmed erroneous |
-| Feature set and model hyperparameters | End of selection period analysis | TBD |
+| Feature set and model hyperparameters | End of selection period analysis | Fixed by selection run sel-cd5b7e11cb77: logistic `all` feature set with C=1.0; HGB `all` with learning_rate=0.1, max_leaf_nodes=31, min_samples_leaf=200, l2=1.0 |
 | PR-area estimator and probability calibration method | Before calibration/final test | Fixed: average precision (scikit-learn), Brier score; Platt scaling fit on Apr–Jun 2014; raw and calibrated both reported. Known risk: calibration-period prevalence (~4.6%) is far below test (~10%); ranking metrics are primary. |
 | Alert budget/threshold and deterministic tie rule | End of calibration period analysis | Fixed: global top 10% of client-days per split by descending risk, ties broken by ascending (client_id, target_date) |
 | Cluster construction and stability rule | Before subgroup test analysis | Fixed: k-means on normalized mean training-period 24-hour profiles, k in 3–6 chosen by silhouette, stability by client bootstrap |

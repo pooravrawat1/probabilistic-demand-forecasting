@@ -51,7 +51,7 @@ Split examples by target date using the periods in [requirements.md](requirement
 4. Score every method on the same eligible test keys. Calculate precision–recall area (with the exact estimator named in the experiment record), Brier score, and precision/recall at the highest-risk 10% of client-days. Resolve ties deterministically and record the alert count. Plot reliability against observed event frequency, and report test size and prevalence.
 5. Compare paired predictions on identical keys. Where data supports it, estimate uncertainty by resampling calendar-week blocks rather than individual rows. Report results by client and by training-derived client clusters. Derive clusters from normalized training-period daily profiles only, and describe selection and stability before using them for subgroup interpretation.
 
-Create a separate analysis of flagged extreme days and the effect of excluding confirmed errors. Explain load drift, differences among clients, missing context for causes of peaks, and limits of the client-specific label. Report coefficient or permutation-importance summaries and representative forecast errors. Figures and conclusions remain **TBD**.
+Create a separate analysis of flagged extreme days and the effect of excluding confirmed errors. Explain load drift, differences among clients, missing context for causes of peaks, and limits of the client-specific label. Report coefficient or permutation-importance summaries and representative forecast errors. Figures and conclusions are in [results](results.md).
 
 ## Verification gates
 
